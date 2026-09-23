@@ -1,1 +1,3 @@
 actions-runner/
+backend/venv/
+backend/__pycache__/
