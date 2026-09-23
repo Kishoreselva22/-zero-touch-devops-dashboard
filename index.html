@@ -2,22 +2,209 @@
 <html>
 <head>
     <title>Zero-Touch DevOps Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            margin: 0;
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .status {
+            font-weight: bold;
+        }
+
+        .success {
+            color: green;
+        }
+
+        .failed {
+            color: red;
+        }
+    </style>
 </head>
 
 <body>
 
+<div class="container">
+
     <h1>Zero-Touch DevOps Deployment Dashboard</h1>
 
-    <h2>Application Status</h2>
-    <p>Status: RUNNING</p>
-    <p>Version: v2.0.0</p> 
-    <p>Environment: Development</p>
+    <div class="card">
+        <h2>Application Status</h2>
 
-    <h2>CI/CD Pipeline</h2>
-    <p>Build: Waiting</p>
-    <p>Security Scan: Waiting</p>
-    <p>Docker Push: Waiting</p>
-    <p>Deployment: Waiting</p>
+        <p>Status:
+            <span id="app-status">Loading...</span>
+        </p>
+
+        <p>Environment: Development</p>
+    </div>
+
+
+    <div class="card">
+        <h2>CI/CD Pipeline</h2>
+
+        <p>Workflow:
+            <span id="workflow">Loading...</span>
+        </p>
+
+        <p>Build:
+            <span id="build-status">Loading...</span>
+        </p>
+
+        <p>Security Scan:
+            <span id="security-status">Loading...</span>
+        </p>
+
+        <p>Docker Push:
+            <span id="docker-status">Loading...</span>
+        </p>
+
+        <p>Deployment:
+            <span id="deployment-status">Loading...</span>
+        </p>
+
+        <p>Branch:
+            <span id="branch">Loading...</span>
+        </p>
+    </div>
+
+
+    <div class="card">
+        <h2>Kubernetes</h2>
+
+        <p>Health:
+            <span id="k8s-health">Loading...</span>
+        </p>
+
+        <p>Deployment:
+            <span id="k8s-deployment">Loading...</span>
+        </p>
+
+        <p>Pods:
+            <span id="k8s-pods">Loading...</span>
+        </p>
+
+        <p>Available Replicas:
+            <span id="k8s-available">Loading...</span>
+        </p>
+    </div>
+
+</div>
+
+
+<script>
+
+async function loadDashboard() {
+
+    try {
+
+        const githubResponse =
+            await fetch("http://127.0.0.1:8000/api/status");
+
+        const githubData =
+            await githubResponse.json();
+
+
+        const kubernetesResponse =
+            await fetch("http://127.0.0.1:8000/api/kubernetes");
+
+        const kubernetesData =
+            await kubernetesResponse.json();
+
+
+        // GitHub Actions
+
+        document.getElementById("workflow").textContent =
+            githubData.workflow || "Unknown";
+
+        document.getElementById("branch").textContent =
+            githubData.branch || "Unknown";
+
+
+        const pipelineStatus =
+            githubData.conclusion === "success"
+                ? "Success"
+                : "Failed";
+
+
+        document.getElementById("build-status").textContent =
+            pipelineStatus;
+
+        document.getElementById("security-status").textContent =
+            pipelineStatus;
+
+        document.getElementById("docker-status").textContent =
+            pipelineStatus;
+
+        document.getElementById("deployment-status").textContent =
+            pipelineStatus;
+
+
+        // Application status
+
+        document.getElementById("app-status").textContent =
+            kubernetesData.health === "healthy"
+                ? "RUNNING"
+                : "DEGRADED";
+
+
+        // Kubernetes
+
+        document.getElementById("k8s-health").textContent =
+            kubernetesData.health;
+
+        document.getElementById("k8s-deployment").textContent =
+            kubernetesData.ready_replicas +
+            "/" +
+            kubernetesData.replicas;
+
+        document.getElementById("k8s-pods").textContent =
+            kubernetesData.running_pods +
+            "/" +
+            kubernetesData.replicas;
+
+        document.getElementById("k8s-available").textContent =
+            kubernetesData.available_replicas;
+
+
+    } catch (error) {
+
+        console.error("Dashboard API error:", error);
+
+    }
+
+}
+
+
+// Load immediately
+
+loadDashboard();
+
+
+// Refresh every 5 seconds
+
+setInterval(loadDashboard, 5000);
+
+</script>
 
 </body>
 </html>
