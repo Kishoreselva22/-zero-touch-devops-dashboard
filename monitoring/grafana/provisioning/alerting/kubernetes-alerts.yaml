@@ -1,0 +1,82 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: kubernetes-monitoring-alerts
+    folder: Kubernetes Monitoring
+    interval: 1m
+    rules:
+
+      - uid: k8s-high-cpu
+        title: Kubernetes High CPU Alert
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: ag5v328v5ifi8d
+            model:
+              expr: 100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [80]
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+                  type: query
+        for: 2m
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: Kubernetes CPU usage is above 80 percent
+        labels:
+          severity: warning
+
+      - uid: k8s-pod-down
+        title: Kubernetes Pod Down Alert
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: ag5v328v5ifi8d
+            model:
+              expr: sum(kube_pod_status_phase{phase="Running"}) or vector(0)
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+                  type: query
+        for: 2m
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: No Kubernetes pods are running
+        labels:
+          severity: critical

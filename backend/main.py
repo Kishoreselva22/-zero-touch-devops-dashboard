@@ -18,8 +18,13 @@ GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 
 REPO = "Kishoreselva22/-zero-touch-devops-dashboard"
 
-KUBECTL = "/usr/local/bin/kubectl"
-KUBECONFIG = os.path.expanduser("~/.kube/minikube-config")
+KUBECTL = os.getenv("KUBECTL", "kubectl")
+KUBECONFIG = os.getenv(
+    "KUBECONFIG",
+    os.path.expanduser("~/.kube/config")
+)
+
+
 
 
 @app.get("/")
