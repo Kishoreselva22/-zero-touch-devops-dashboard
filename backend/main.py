@@ -15,7 +15,6 @@ app.add_middleware(
 )
 
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
-
 REPO = "Kishoreselva22/-zero-touch-devops-dashboard"
 
 KUBECTL = os.getenv("KUBECTL", "kubectl")
@@ -23,8 +22,6 @@ KUBECONFIG = os.getenv(
     "KUBECONFIG",
     os.path.expanduser("~/.kube/config")
 )
-
-
 
 
 @app.get("/")
@@ -36,29 +33,44 @@ def root():
 async def status():
 
     headers = {
-        "Accept": "application/vnd.github+json",
-        "Authorization": f"Bearer {GITHUB_TOKEN}"
+        "Accept": "application/vnd.github+json"
     }
+
+    if GITHUB_TOKEN:
+        headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
 
     url = f"https://api.github.com/repos/{REPO}/actions/runs"
 
-    async with httpx.AsyncClient() as client:
-        response = await client.get(url, headers=headers)
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.get(url, headers=headers)
 
-    data = response.json()
+        response.raise_for_status()
+        data = response.json()
 
-    if not data.get("workflow_runs"):
-        return {"error": "No GitHub Actions runs found"}
+        if not data.get("workflow_runs"):
+            return {"error": "No GitHub Actions runs found"}
 
-    latest_run = data["workflow_runs"][0]
+        latest_run = data["workflow_runs"][0]
 
-    return {
-        "workflow": latest_run["name"],
-        "status": latest_run["status"],
-        "conclusion": latest_run["conclusion"],
-        "commit": latest_run["head_sha"],
-        "branch": latest_run["head_branch"]
-    }
+        return {
+            "workflow": latest_run["name"],
+            "status": latest_run["status"],
+            "conclusion": latest_run["conclusion"],
+            "commit": latest_run["head_sha"],
+            "branch": latest_run["head_branch"]
+        }
+
+    except httpx.HTTPStatusError as e:
+        return {
+            "error": "GitHub API request failed",
+            "status_code": e.response.status_code
+        }
+    except Exception as e:
+        return {
+            "error": "Unable to fetch GitHub Actions status",
+            "details": str(e)
+        }
 
 
 @app.get("/api/kubernetes")
@@ -115,7 +127,11 @@ def kubernetes_status():
             "ready_replicas": ready,
             "available_replicas": available,
             "running_pods": running_pods,
-            "health": "healthy" if ready == replicas and running_pods == replicas else "degraded"
+            "health": (
+                "healthy"
+                if ready == replicas and running_pods == replicas
+                else "degraded"
+            )
         }
 
     except Exception as e:

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Zero-Touch DevOps Dashboard</title>
 
     <style>
@@ -9,11 +11,10 @@
             background: #f4f6f8;
             margin: 0;
             padding: 30px;
+            color: #222;
         }
 
-        h1 {
-            text-align: center;
-        }
+        h1 { text-align: center; }
 
         .container {
             max-width: 900px;
@@ -28,182 +29,181 @@
             box-shadow: 0 2px 8px rgba(0,0,0,0.1);
         }
 
-        .status {
-            font-weight: bold;
+        .status { font-weight: bold; }
+        .success { color: green; }
+        .failed { color: red; }
+        .pending { color: #c17b00; }
+
+        .monitor-link {
+            display: inline-block;
+            padding: 10px 16px;
+            background: #e65b35;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
         }
 
-        .success {
-            color: green;
-        }
-
-        .failed {
-            color: red;
+        .refresh {
+            text-align: center;
+            color: #666;
+            font-size: 13px;
         }
     </style>
 </head>
 
 <body>
-
 <div class="container">
 
     <h1>Zero-Touch DevOps Deployment Dashboard</h1>
 
     <div class="card">
         <h2>Application Status</h2>
-
-        <p>Status:
-            <span id="app-status">Loading...</span>
-        </p>
-
+        <p>Status: <span id="app-status" class="status pending">Loading...</span></p>
         <p>Environment: Development</p>
     </div>
 
-
     <div class="card">
         <h2>CI/CD Pipeline</h2>
-
-        <p>Workflow:
-            <span id="workflow">Loading...</span>
-        </p>
-
-        <p>Build:
-            <span id="build-status">Loading...</span>
-        </p>
-
-        <p>Security Scan:
-            <span id="security-status">Loading...</span>
-        </p>
-
-        <p>Docker Push:
-            <span id="docker-status">Loading...</span>
-        </p>
-
-        <p>Deployment:
-            <span id="deployment-status">Loading...</span>
-        </p>
-
-        <p>Branch:
-            <span id="branch">Loading...</span>
-        </p>
+        <p>Workflow: <span id="workflow">Loading...</span></p>
+        <p>Status: <span id="pipeline-status" class="status pending">Loading...</span></p>
+        <p>Conclusion: <span id="conclusion">Loading...</span></p>
+        <p>Branch: <span id="branch">Loading...</span></p>
+        <p>Commit: <span id="commit">Loading...</span></p>
     </div>
-
 
     <div class="card">
-        <h2>Kubernetes</h2>
-
-        <p>Health:
-            <span id="k8s-health">Loading...</span>
-        </p>
-
-        <p>Deployment:
-            <span id="k8s-deployment">Loading...</span>
-        </p>
-
-        <p>Pods:
-            <span id="k8s-pods">Loading...</span>
-        </p>
-
-        <p>Available Replicas:
-            <span id="k8s-available">Loading...</span>
-        </p>
+        <h2>Kubernetes Monitoring</h2>
+        <p>Health: <span id="k8s-health" class="status pending">Loading...</span></p>
+        <p>Deployment: <span id="k8s-deployment">Loading...</span></p>
+        <p>Running Pods: <span id="k8s-pods">Loading...</span></p>
+        <p>Available Replicas: <span id="k8s-available">Loading...</span></p>
     </div>
+
+    <div class="card">
+        <h2>Prometheus & Grafana Monitoring</h2>
+        <p>Monitor Kubernetes metrics and resource usage using Grafana.</p>
+        <a class="monitor-link"
+           href="http://localhost:3000"
+           target="_blank"
+           rel="noopener noreferrer">
+            Open Grafana Dashboard
+        </a>
+    </div>
+
+    <p class="refresh">
+        Auto-refresh: Every 5 seconds |
+        Last updated: <span id="last-updated">Waiting...</span>
+    </p>
 
 </div>
 
-
 <script>
+const API = "http://127.0.0.1:8000";
 
-async function loadDashboard() {
-
-    try {
-
-        const githubResponse =
-            await fetch("http://127.0.0.1:8000/api/status");
-
-        const githubData =
-            await githubResponse.json();
-
-
-        const kubernetesResponse =
-            await fetch("http://127.0.0.1:8000/api/kubernetes");
-
-        const kubernetesData =
-            await kubernetesResponse.json();
-
-
-        // GitHub Actions
-
-        document.getElementById("workflow").textContent =
-            githubData.workflow || "Unknown";
-
-        document.getElementById("branch").textContent =
-            githubData.branch || "Unknown";
-
-
-        const pipelineStatus =
-            githubData.conclusion === "success"
-                ? "Success"
-                : "Failed";
-
-
-        document.getElementById("build-status").textContent =
-            pipelineStatus;
-
-        document.getElementById("security-status").textContent =
-            pipelineStatus;
-
-        document.getElementById("docker-status").textContent =
-            pipelineStatus;
-
-        document.getElementById("deployment-status").textContent =
-            pipelineStatus;
-
-
-        // Application status
-
-        document.getElementById("app-status").textContent =
-            kubernetesData.health === "healthy"
-                ? "RUNNING"
-                : "DEGRADED";
-
-
-        // Kubernetes
-
-        document.getElementById("k8s-health").textContent =
-            kubernetesData.health;
-
-        document.getElementById("k8s-deployment").textContent =
-            kubernetesData.ready_replicas +
-            "/" +
-            kubernetesData.replicas;
-
-        document.getElementById("k8s-pods").textContent =
-            kubernetesData.running_pods +
-            "/" +
-            kubernetesData.replicas;
-
-        document.getElementById("k8s-available").textContent =
-            kubernetesData.available_replicas;
-
-
-    } catch (error) {
-
-        console.error("Dashboard API error:", error);
-
-    }
-
+function setStatus(id, value, type) {
+    const element = document.getElementById(id);
+    element.textContent = value;
+    element.className = "status " + type;
 }
 
+async function loadDashboard() {
+    try {
+        const [githubResponse, kubernetesResponse] = await Promise.all([
+            fetch(`${API}/api/status`),
+            fetch(`${API}/api/kubernetes`)
+        ]);
 
-// Load immediately
+        if (!githubResponse.ok || !kubernetesResponse.ok) {
+            throw new Error("Backend API request failed");
+        }
+
+        const githubData = await githubResponse.json();
+        const kubernetesData = await kubernetesResponse.json();
+
+        // GitHub Actions
+        if (githubData.error) {
+            document.getElementById("workflow").textContent = "Unavailable";
+            setStatus("pipeline-status", githubData.error, "failed");
+            document.getElementById("conclusion").textContent = "-";
+        } else {
+            document.getElementById("workflow").textContent =
+                githubData.workflow || "Unknown";
+
+            document.getElementById("branch").textContent =
+                githubData.branch || "Unknown";
+
+            document.getElementById("commit").textContent =
+                githubData.commit
+                    ? githubData.commit.substring(0, 7)
+                    : "Unknown";
+
+            const status = githubData.status;
+            const conclusion = githubData.conclusion;
+
+            let displayStatus = "Unknown";
+            let statusClass = "pending";
+
+            if (status === "queued") {
+                displayStatus = "Queued";
+            } else if (status === "in_progress") {
+                displayStatus = "Running";
+            } else if (status === "completed" && conclusion === "success") {
+                displayStatus = "Success";
+                statusClass = "success";
+            } else if (status === "completed") {
+                displayStatus = "Failed";
+                statusClass = "failed";
+            }
+
+            setStatus("pipeline-status", displayStatus, statusClass);
+
+            document.getElementById("conclusion").textContent =
+                conclusion || "Pending";
+        }
+
+        // Application and Kubernetes
+        if (kubernetesData.error) {
+            setStatus("app-status", "UNAVAILABLE", "failed");
+            setStatus("k8s-health", "Unavailable", "failed");
+        } else {
+            const healthy = kubernetesData.health === "healthy";
+
+            setStatus(
+                "app-status",
+                healthy ? "RUNNING" : "DEGRADED",
+                healthy ? "success" : "failed"
+            );
+
+            setStatus(
+                "k8s-health",
+                kubernetesData.health,
+                healthy ? "success" : "failed"
+            );
+
+            document.getElementById("k8s-deployment").textContent =
+                `${kubernetesData.ready_replicas}/${kubernetesData.replicas}`;
+
+            document.getElementById("k8s-pods").textContent =
+                `${kubernetesData.running_pods}/${kubernetesData.replicas}`;
+
+            document.getElementById("k8s-available").textContent =
+                kubernetesData.available_replicas;
+        }
+
+        document.getElementById("last-updated").textContent =
+            new Date().toLocaleTimeString();
+
+    } catch (error) {
+        console.error("Dashboard API error:", error);
+
+        setStatus("app-status", "API ERROR", "failed");
+        setStatus("pipeline-status", "API ERROR", "failed");
+        setStatus("k8s-health", "API ERROR", "failed");
+    }
+}
 
 loadDashboard();
-
-
-// Refresh every 5 seconds
-
 setInterval(loadDashboard, 5000);
-
 </script>
 
 </body>
