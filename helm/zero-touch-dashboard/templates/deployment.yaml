@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zero-touch-dashboard
+  labels:
+    app: zero-touch-dashboard
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: zero-touch-dashboard
+  template:
+    metadata:
+      labels:
+        app: zero-touch-dashboard
+    spec:
+      containers:
+        - name: zero-touch-dashboard
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: 80

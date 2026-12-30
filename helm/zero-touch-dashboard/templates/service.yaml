@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: zero-touch-dashboard-service
+  labels:
+    app: zero-touch-dashboard
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    app: zero-touch-dashboard
+  ports:
+    - protocol: TCP
+      port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+      nodePort: {{ .Values.service.nodePort }}

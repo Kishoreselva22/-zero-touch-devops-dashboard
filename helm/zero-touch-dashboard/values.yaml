@@ -1,0 +1,13 @@
+replicaCount: 4
+
+image:
+  repository: lobiya/zero-touch-devops-dashboard
+  tag: latest
+  pullPolicy: Always
+
+service:
+  type: NodePort
+  port: 80
+  targetPort: 80
+
+  nodePort: 31141
