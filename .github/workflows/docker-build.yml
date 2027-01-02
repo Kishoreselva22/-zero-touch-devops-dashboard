@@ -5,66 +5,64 @@ on:
     branches:
       - master
 
+permissions:
+  contents: write
+
 env:
-  IMAGE_NAME: lobiya/zero-touch-devops-dashboard
+  FRONTEND_IMAGE: lobiya/zero-touch-devops-dashboard
+  BACKEND_IMAGE: lobiya/zero-touch-devops-backend
 
 jobs:
-  build-and-push:
+  build-scan-push:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Docker image
-        run: docker build -t zero-touch-dashboard:${{ github.sha }} .
-
-      - name: Trivy Security Scan
-        uses: aquasecurity/trivy-action@v0.35.0
-        with:
-          image-ref: zero-touch-dashboard:${{ github.sha }}
-          severity: CRITICAL,HIGH
-          exit-code: '1'
-
-      - name: Login to Docker Hub
+      - name: Docker Hub Login
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Tag image
-        run: docker tag zero-touch-dashboard:${{ github.sha }} ${{ env.IMAGE_NAME }}:${{ github.sha }}
+      - name: Build and Push Frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+            ${{ env.FRONTEND_IMAGE }}:latest
 
-      - name: Push image
-        run: docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
+      - name: Build and Push Backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+            ${{ env.BACKEND_IMAGE }}:latest
 
-  deploy:
-    needs: build-and-push
-    runs-on: self-hosted
+      - name: Scan Frontend
+        uses: aquasecurity/trivy-action@v0.35.0
+        with:
+          image-ref: ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          exit-code: '1'
 
-    steps:
-      - name: Configure kubeconfig
-        run: echo "KUBECONFIG=$HOME/.kube/minikube-config" >> "$GITHUB_ENV"
+      - name: Scan Backend
+        uses: aquasecurity/trivy-action@v0.35.0
+        with:
+          image-ref: ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          exit-code: '1'
 
-      - name: Deploy image to Kubernetes
+      - name: Update Helm Image Tags
         run: |
-          kubectl set image deployment/zero-touch-dashboard \
-            zero-touch-dashboard=${{ env.IMAGE_NAME }}:${{ github.sha }}
-
-          kubectl rollout status deployment/zero-touch-dashboard --timeout=120s
-
-      - name: Verify pods
-        run: kubectl get pods -l app=zero-touch-dashboard
-
-      - name: Health check
-        shell: bash
-        run: |
-          kubectl port-forward svc/zero-touch-dashboard-service 18080:80 >/tmp/zero-touch-port-forward.log 2>&1 &
-          PF_PID=$!
-          trap 'kill $PF_PID' EXIT
-
-          sleep 5
-
-          curl -fsS http://127.0.0.1:18080/ >/dev/null
-
-          echo "Health check passed"
+          sed -i "s/tag: latest/tag: ${GITHUB_SHA}/g" helm/zero-touch-dashboard/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add helm/zero-touch-dashboard/values.yaml
+          git commit -m "chore: update image tags to ${GITHUB_SHA}"
+          git push

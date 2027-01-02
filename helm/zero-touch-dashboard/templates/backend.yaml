@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: zero-touch-backend
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: zero-touch-backend-reader
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: zero-touch-backend-reader
+subjects:
+  - kind: ServiceAccount
+    name: zero-touch-backend
+    namespace: default
+roleRef:
+  kind: Role
+  name: zero-touch-backend-reader
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zero-touch-backend
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  selector:
+    matchLabels:
+      app: zero-touch-backend
+  template:
+    metadata:
+      labels:
+        app: zero-touch-backend
+    spec:
+      serviceAccountName: zero-touch-backend
+      containers:
+        - name: backend
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          ports:
+            - containerPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zero-touch-backend-service
+spec:
+  selector:
+    app: zero-touch-backend
+  ports:
+    - port: {{ .Values.backend.service.port }}
+      targetPort: 8000
+  type: ClusterIP

@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zero-touch-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zero-touch-backend
+  template:
+    metadata:
+      labels:
+        app: zero-touch-backend
+    spec:
+      containers:
+        - name: backend
+          image: lobiya/zero-touch-devops-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zero-touch-backend-service
+spec:
+  selector:
+    app: zero-touch-backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP
