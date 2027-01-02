@@ -2,7 +2,7 @@ replicaCount: 3
 
 image:
   repository: lobiya/zero-touch-devops-dashboard
-  tag: latest
+  tag: 1b5d8e92bec87ff1ea007a1f44ff41c106fe294b
   pullPolicy: Always
 
 service:
@@ -16,7 +16,7 @@ backend:
   replicaCount: 1
   image:
     repository: lobiya/zero-touch-devops-backend
-    tag: latest
+    tag: 1b5d8e92bec87ff1ea007a1f44ff41c106fe294b
     pullPolicy: Always
   service:
     port: 8000
